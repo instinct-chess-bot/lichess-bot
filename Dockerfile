@@ -12,3 +12,5 @@ COPY bot.py /app/bot.py
 COPY config.json /app/config.json
 ENV PYTHONUNBUFFERED=1
 CMD ["python3", "/app/bot.py"]
+
+EXPOSE 8080
