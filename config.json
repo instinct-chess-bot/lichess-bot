@@ -1,0 +1,10 @@
+{
+  "engine": "/app/stockfish/stockfish-linux-x86-64-universal",
+  "skill_level": 20,
+  "movetime_ms": 200,
+  "min_movetime_ms": 60,
+  "time_fraction": 0.02,
+  "threads": 1,
+  "hash_mb": 32,
+  "accept_rated": false
+}
