@@ -292,5 +292,34 @@ class Bot:
         self.event_loop()
 
 
+def _start_health_server():
+    """Tiny HTTP endpoint so container platforms see a healthy service."""
+    import http.server
+    import socketserver
+
+    port = int(os.environ.get("PORT", "8080"))
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *args):
+            pass
+
+    class Server(socketserver.TCPServer):
+        allow_reuse_address = True
+
+    try:
+        srv = Server(("", port), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        log.info("health endpoint on :%d", port)
+    except Exception as e:
+        log.warning("health server failed: %s", e)
+
+
 if __name__ == "__main__":
+    _start_health_server()
     Bot().run()
