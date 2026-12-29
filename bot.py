@@ -55,10 +55,39 @@ def stream(path, timeout=None):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+SF_URL = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz"
+
+
+def ensure_engine(path):
+    """Download Stockfish on first run so the bot bootstraps on any Python host."""
+    if os.path.exists(path):
+        return path
+    import io
+    import tarfile
+    import urllib.request
+
+    log.info("stockfish missing at %s, downloading", path)
+    data = urllib.request.urlopen(SF_URL, timeout=600).read()
+    tf = tarfile.open(fileobj=io.BytesIO(data), mode="r:gz")
+    for m in tf.getmembers():
+        if m.isfile() and m.name.endswith("stockfish-linux-x86-64-universal"):
+            fh = tf.extractfile(m)
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(path, "wb") as out:
+                out.write(fh.read())
+            os.chmod(path, 0o755)
+            log.info("stockfish ready at %s (%d bytes)", path, os.path.getsize(path))
+            return path
+    raise RuntimeError("stockfish binary not found in archive")
+
+
 class Engine:
     """One Stockfish process. Not shared between threads."""
 
     def __init__(self, path, skill, threads, hash_mb):
+        if not os.path.isabs(path):
+            path = os.path.join(HERE, path)
+        path = ensure_engine(path)
         self.p = subprocess.Popen(
             [path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1
         )
@@ -273,7 +302,12 @@ class Bot:
                     elif t == "gameFinish":
                         log.info("game %s finished", ev["game"]["id"])
             except Exception as e:
+                is429 = "429" in str(e)
                 log.warning("event stream error %s, retry in %ss", e, backoff)
+                if is429:
+                    backoff = min(backoff * 2, 120)
+                    time.sleep(backoff)
+                    continue
             time.sleep(backoff)
             backoff = min(backoff * 2, 30)
 
