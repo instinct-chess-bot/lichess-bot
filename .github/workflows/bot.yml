@@ -1,0 +1,21 @@
+name: lichess bot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "5 */6 * * *"
+concurrency:
+  group: lichess-bot
+  cancel-in-progress: false
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: run bot
+        env:
+          LICHESS_TOKEN: ${{ secrets.LICHESS_TOKEN }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check || true
+          timeout 20700 python3 bot.py || true
